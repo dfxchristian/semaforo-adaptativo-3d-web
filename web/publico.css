@@ -1,0 +1,25 @@
+:root {
+  font: 100%/1.5 system-ui, sans-serif;
+  color: #16302a;
+  background: #eff4ec;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; padding: 1rem; }
+main { max-width: 43rem; margin: 2.5rem auto; }
+header { margin-bottom: 1.6rem; }
+h1 { font-size: clamp(2rem, 7vw, 3rem); margin: 0; line-height: 1.1; }
+h2 { font-size: 1.15rem; }
+a { color: #145447; }
+.marca { color: #47675d; font-size: .9rem; font-weight: 700; }
+form, nav { display: grid; gap: 1rem; }
+.bloque { background: #fff; border: 1px solid #bdcfc7; border-radius: .65rem; padding: 1rem; }
+.coordenadas { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+label { display: grid; gap: .3rem; font-weight: 600; }
+input, select, button, .boton { font: inherit; border: 1px solid #8ca9a1; border-radius: .42rem; padding: .65rem; }
+input, select { width: 100%; min-width: 0; background: #fff; color: #16302a; }
+button, .boton { cursor: pointer; background: #155d50; color: #fff; font-weight: 700; text-decoration: none; text-align: center; }
+button:disabled { opacity: .55; cursor: default; }
+.secundario { background: #fff; color: #155d50; }
+#mapa { height: 16rem; background: #e5efea; margin: .65rem 0; border-radius: .35rem; }
+#estado, #ubicacion { margin: .5rem 0; }

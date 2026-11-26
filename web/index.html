@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Semáforo 3D · Grupo 8</title>
+<link rel="stylesheet" href="./publico.css">
+<script defer src="./config.js"></script>
+<main>
+  <header>
+    <p class="marca">Proyecto de laboratorio · Grupo 8</p>
+    <h1>Semáforo 3D</h1>
+    <p>Control adaptativo y reportes de incidentes en la maqueta.</p>
+  </header>
+  <nav>
+    <a class="boton" href="./reporte.html">Reportar un incidente</a>
+    <a class="boton secundario" id="panel" hidden>Entrar al panel de operadores</a>
+    <p id="estado" role="status">Acceso remoto pendiente de configurar.</p>
+  </nav>
+</main>
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    if (!window.SEMAFORO_PUENTE) return;
+    const enlace = document.getElementById("panel");
+    enlace.href = new URL("/index.html", window.SEMAFORO_PUENTE).href;
+    enlace.hidden = false;
+    document.getElementById("estado").textContent = "El panel requiere la clave de operador.";
+  });
+</script>
+</html>

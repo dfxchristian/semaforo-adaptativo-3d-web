@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reportar un incidente · Semáforo 3D</title>
+<link rel="stylesheet" href="./publico.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
+<script defer src="./config.js"></script>
+<script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
+<main>
+  <header>
+    <p class="marca">Intersección Inteligente · Grupo 8</p>
+    <h1>Reportar un incidente</h1>
+    <p>Envía la ubicación al equipo de la maqueta. El equipo recibe y verifica el reporte. Para una emergencia real, llama al servicio de emergencia correspondiente.</p>
+  </header>
+  <form id="reporte">
+    <div class="bloque">
+      <h2>Ubicación del incidente</h2>
+      <button class="secundario" id="gps" type="button">Usar ubicación del teléfono</button>
+      <p id="ubicacion" role="status">Puedes usar el GPS, mover el marcador o escribir las coordenadas.</p>
+      <div id="mapa" aria-label="Mapa del cruce y ubicación del incidente" hidden></div>
+      <div class="coordenadas">
+        <label>Latitud<input id="lat" type="number" min="-90" max="90" step="any" required></label>
+        <label>Longitud<input id="lon" type="number" min="-180" max="180" step="any" required></label>
+      </div>
+      <p><a id="enlaceMapa" target="_blank" rel="noopener noreferrer" hidden>Ver punto en Google Maps</a></p>
+      <label>Acceso
+        <select id="direccion">
+          <option value="auto">Automático</option>
+          <option value="N">Norte</option><option value="S">Sur</option>
+          <option value="E">Este</option><option value="O">Oeste</option>
+        </select>
+      </label>
+    </div>
+    <div class="bloque">
+      <label>Tipo de reporte
+        <select id="unidad">
+          <option value="ACC-CIV">Accidente ciudadano</option>
+          <option value="AMB-01">Ambulancia</option>
+          <option value="BOM-01">Bomberos</option>
+          <option value="POL-01">Patrulla</option>
+        </select>
+      </label>
+      <label>Referencia<input id="referencia" maxlength="64" required placeholder="Ej. junto a la entrada principal"></label>
+    </div>
+    <button id="enviar" disabled>Enviar reporte a operadores</button>
+    <p id="estado" role="status">Buscando configuración del puente…</p>
+    <a href="./index.html">Volver al Semáforo 3D</a>
+  </form>
+</main>
+<script>
+"use strict";
+const CRUCE_LAT = -12.052676;
+const CRUCE_LON = -77.085557;
+const ACCESOS = ["N", "E", "S", "O"];
+const NOMBRES = { N: "Norte", S: "Sur", E: "Este", O: "Oeste" };
+const $ = id => document.getElementById(id);
+const rad = valor => valor * Math.PI / 180;
+let mapa, pin, precision = null;
+
+function punto() {
+  const lat = $("lat").valueAsNumber, lon = $("lon").valueAsNumber;
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+  const a = rad(CRUCE_LAT), b = rad(lat), d = rad(lon - CRUCE_LON);
+  const h = Math.sin((b - a) / 2) ** 2 + Math.cos(a) * Math.cos(b) * Math.sin(d / 2) ** 2;
+  const metros = 12742000 * Math.asin(Math.sqrt(Math.min(1, h)));
+  const angulo = Math.atan2(Math.sin(d) * Math.cos(b), Math.cos(a) * Math.sin(b) - Math.sin(a) * Math.cos(b) * Math.cos(d));
+  const direccion = ACCESOS[(Math.round(angulo * 2 / Math.PI) + 4) % 4];
+  return { lat, lon, metros, direccion };
+}
+
+function actualizar() {
+  const posicion = punto();
+  $("enlaceMapa").hidden = !posicion;
+  if (!posicion) {
+    $("ubicacion").textContent = "Ingresa las dos coordenadas para ubicar el incidente.";
+    if (pin) { pin.remove(); pin = null; }
+    return;
+  }
+  $("ubicacion").textContent = Math.round(posicion.metros) + " m al cruce · " +
+    NOMBRES[$("direccion").value === "auto" ? posicion.direccion : $("direccion").value] +
+    (precision === null ? "" : " · Precisión estimada ±" + Math.round(precision) + " m");
+  $("enlaceMapa").href = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(posicion.lat + "," + posicion.lon);
+  if (!mapa) return;
+  const coordenadas = [posicion.lat, posicion.lon];
+  if (!pin) {
+    pin = L.marker(coordenadas, { draggable: true, title: "Incidente" }).addTo(mapa);
+    pin.on("dragend", () => {
+      const { lat, lng } = pin.getLatLng();
+      fijar(lat, lng);
+    });
+  } else pin.setLatLng(coordenadas);
+  if (!mapa.getBounds().contains(coordenadas)) mapa.panTo(coordenadas);
+}
+
+function fijar(lat, lon, exactitud = null) {
+  $("lat").value = lat.toFixed(6);
+  $("lon").value = lon.toFixed(6);
+  precision = exactitud;
+  actualizar();
+}
+
+$("gps").addEventListener("click", () => {
+  if (!isSecureContext || !navigator.geolocation) {
+    $("ubicacion").textContent = "Usa HTTPS para el GPS o escribe las coordenadas.";
+    return;
+  }
+  $("gps").disabled = true;
+  $("ubicacion").textContent = "Buscando ubicación…";
+  navigator.geolocation.getCurrentPosition(({ coords }) => {
+    $("gps").disabled = false;
+    fijar(coords.latitude, coords.longitude, coords.accuracy);
+  }, () => {
+    $("gps").disabled = false;
+    $("ubicacion").textContent = "Ubicación no disponible. Usa el marcador o escribe las coordenadas.";
+  }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
+});
+
+for (const id of ["lat", "lon"]) $(id).addEventListener("input", () => { precision = null; actualizar(); });
+$("direccion").addEventListener("change", actualizar);
+
+document.addEventListener("DOMContentLoaded", () => {
+  if (window.L) {
+    $("mapa").hidden = false;
+    mapa = L.map("mapa").setView([CRUCE_LAT, CRUCE_LON], 17);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+    }).addTo(mapa);
+    L.circleMarker([CRUCE_LAT, CRUCE_LON], { color: "#155d50", radius: 7 }).addTo(mapa).bindTooltip("Cruce");
+    mapa.on("click", ({ latlng }) => fijar(latlng.lat, latlng.lng));
+  }
+  $("enviar").disabled = !window.SEMAFORO_PUENTE;
+  $("estado").textContent = window.SEMAFORO_PUENTE ? "" : "El puente de la presentación todavía no está configurado.";
+});
+
+$("reporte").addEventListener("submit", async evento => {
+  evento.preventDefault();
+  const posicion = punto();
+  const referencia = $("referencia").value.replace(/[,\r\n]/g, " ").trim();
+  if (!posicion || !referencia || !window.SEMAFORO_PUENTE) return;
+  const datos = { lat: posicion.lat, lon: posicion.lon, unidad: $("unidad").value, referencia,
+    direccion: $("direccion").value === "auto" ? posicion.direccion : $("direccion").value };
+  $("enviar").disabled = true;
+  $("estado").textContent = "Enviando…";
+  try {
+    const respuesta = await fetch(new URL("/api/reportes", window.SEMAFORO_PUENTE), {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(datos),
+      signal: AbortSignal.timeout(10000)
+    });
+    if (respuesta.status === 429) { $("estado").textContent = "Hay demasiados envíos. Vuelve a intentar en un minuto."; return; }
+    if (!respuesta.ok) throw new Error();
+    $("estado").textContent = "Reporte recibido. Pendiente de revisión por el equipo.";
+    $("referencia").value = "";
+  } catch {
+    $("estado").textContent = "El puente no confirmó el reporte. Revisa la conexión antes de reenviar.";
+  } finally {
+    $("enviar").disabled = false;
+  }
+});
+</script>
+</html>

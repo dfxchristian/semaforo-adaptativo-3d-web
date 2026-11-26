@@ -1,0 +1,45 @@
+name: Publicar web del semáforo
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.publicar.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - name: Configurar el origen HTTPS del puente
+        env:
+          PUENTE_HTTPS: ${{ vars.PUENTE_HTTPS }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          from urllib.parse import urlsplit
+          valor = os.environ["PUENTE_HTTPS"].strip().rstrip("/")
+          url = urlsplit(valor)
+          if valor and (url.scheme != "https" or not url.hostname or url.username
+                        or url.path or url.query or url.fragment):
+              raise ValueError("PUENTE_HTTPS debe contener únicamente un origen HTTPS.")
+          Path("web/config.js").write_text(
+              "window.SEMAFORO_PUENTE = " + json.dumps(valor) + ";\n", encoding="utf-8")
+          PY
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: ./web
+      - uses: actions/deploy-pages@v4
+        id: publicar
